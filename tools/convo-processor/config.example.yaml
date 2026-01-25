@@ -1,0 +1,33 @@
+# convo-processor configuration example
+#
+# This file shows the structure of configuration options.
+# Copy to config.yaml and modify as needed.
+
+# Default output settings
+output:
+  # Directory for processed files (relative to input or absolute)
+  directory: ./output
+
+  # Whether to create subdirectories by type
+  # true: output/summary/, output/transcript/, output/raw/
+  # false: all files in output/
+  use_subdirs: false
+
+# Logging settings
+logging:
+  # Log level: DEBUG, INFO, WARNING, ERROR
+  level: INFO
+
+  # Log file (optional, logs to stderr if not set)
+  # file: ./convo-processor.log
+
+# Processing defaults
+processing:
+  # Default outputs mode: finished_only, keep_all, omit_all
+  default_outputs: finished_only
+
+  # Whether to consolidate transcription fixes into summary table
+  consolidate_fixes: true
+
+  # Whether to add transcript references to summary
+  add_transcript_refs: true

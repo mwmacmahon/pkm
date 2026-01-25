@@ -12,6 +12,7 @@ Modules:
     tracker     - History Tracker file operations
     output      - Output file writing utilities
     sync_config - Cross-project sync rules configuration
+    profiles    - Profile loading for scope-based redaction settings
 """
 
 __all__ = [
@@ -23,4 +24,5 @@ __all__ = [
     'tracker',
     'output',
     'sync_config',
+    'profiles',
 ]

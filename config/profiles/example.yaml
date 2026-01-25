@@ -1,0 +1,13 @@
+# Example PKM Profile
+# Copy and customize for your scopes
+
+redaction:
+  categories: []  # e.g., health, personal, names, financial
+
+variants:
+  generate_transcript: true
+  generate_lite: true
+  generate_summary: true
+
+output:
+  prefer_lite: true

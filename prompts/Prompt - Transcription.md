@@ -3,7 +3,7 @@ version: 1.1.0
 updated: 2026-01-19
 type: prompt
 project: shared
-tags: []
+tags: [prompt, meta, internal, pkm-system]
 ---
 # Transcription Mode
 
@@ -78,10 +78,14 @@ Reference list of commonly misheard terms. Check dictation against this list:
 | "GPC four" / "GPC 4" | "GPT-4" | |
 | "good dough" / "G-O-D-O-T" | "Godot" | Game engine |
 | "esky art" | "ASCII art" | |
+| "hypovatic" / "hypomannic" | "hypomanic" | Medical term |
+| "clawed" / "clod" | "Claude" | Our favorite AI |
 
 ### Context-Specific Terms
 | Misheard | Actual | Context |
 |----------|--------|---------|
+| "D cloud" / "the cloud" | "DCloud" | Team name (Work) |
+| "you as I" | "USI" | Team name (Work) |
 | "can big files" | "config files" | |
 | "mind" / "minded" | "mine" / "mined" | PKM context |
 

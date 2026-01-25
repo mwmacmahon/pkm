@@ -31,6 +31,36 @@ class CrossProjectRule:
 # Cross-project sync rules
 # Each rule syncs matched files FROM from_project TO to_project's claude_sync/
 CROSS_PROJECT_RULES: list[CrossProjectRule] = [
+    # Home reference docs -> Personal claude_sync/
+    # Gives Personal project visibility into Home scope (actual docs, not meta files)
+    CrossProjectRule(
+        from_project="home",
+        to_project="personal",
+        sources=[
+            ("reference", "*.md"),
+        ],
+        prefix="HOME",
+        excludes=[
+            "Quick Start.md",
+        ],
+    ),
+
+    # Personal reference docs -> Home claude_sync/
+    # Gives Home project visibility into Personal scope (bidirectional with above)
+    CrossProjectRule(
+        from_project="personal",
+        to_project="home",
+        sources=[
+            ("reference", "*.md"),
+        ],
+        prefix="PERSONAL",
+        excludes=[
+            "Document Inventory.md",
+            "History Tracker.md",
+            "Quick Start.md",
+        ],
+    ),
+
     # Home -> Planning claude_sync/
     # Planning gets visibility for system-level work
     CrossProjectRule(
@@ -53,6 +83,16 @@ CROSS_PROJECT_RULES: list[CrossProjectRule] = [
             ("reference", "Document Inventory.md"),
             ("reference", "History Tracker.md"),
             ("reference", "Quick Start.md"),
+        ],
+    ),
+
+    # Personal -> Planning claude_sync/
+    # ONLY prompts - no reference docs for privacy
+    CrossProjectRule(
+        from_project="personal",
+        to_project="planning",
+        sources=[
+            ("prompts", "Prompt - *.md"),
         ],
     ),
 ]

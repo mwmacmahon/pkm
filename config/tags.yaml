@@ -1,0 +1,46 @@
+# PKM Tag Taxonomy
+# Version: 1.0.0
+# Updated: 2026-01-24
+
+# Document type (required on all docs)
+type:
+  - reference      # Maintained reference docs (Core, Project, Technical, etc.)
+  - transcript     # Full conversation transcripts
+  - transcript-lite # Human-curated condensed transcripts
+  - summary        # Conversation summaries
+  - artifact       # Extracted code, configs, voice memos
+  - prompt         # System prompts
+  - tracker        # Inventory/tracker documents
+
+# Scope (organizational scope for filtering)
+scope:
+  - work           # Professional/client work
+  - home           # Family, household
+  - personal       # Health, hobbies, private reflection
+  - meta           # PKM system work, prompts, infrastructure
+  - shared         # Cross-scope content
+
+# Sensitivity (controls bundle inclusion) - PRIORITY
+sensitivity:
+  - public             # Safe for public sharing (sanitized, no personal info)
+  - internal           # Default - normal private content
+  - sensitive          # Handle with care (health, finances, relationships)
+  - restricted         # Very private (therapy, medical, legal)
+  - sanitized          # Has been through work sanitization (company info redacted)
+
+# Mining status (for transcripts/artifacts in knowledge-capture)
+mining:
+  - unmined        # Not yet mined into reference docs
+  - partial        # Partially mined
+  - mined          # Fully mined
+
+# Domain tags (minimal seed, grow organically)
+domain:
+  # From existing projects
+  - pkm-system       # PKM meta-work
+  - work-projects    # Work-related projects
+  - family           # Family and household
+  - personal         # Personal life, self
+  - responsibilities # Duties, obligations, admin tasks
+
+  # Add more organically as content is tagged

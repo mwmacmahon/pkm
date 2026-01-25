@@ -117,8 +117,33 @@ def clean_all_messages(messages: List[Message]) -> List[Message]:
     return messages
 
 
+class TruncatedExportError(Exception):
+    """Raised when an export appears to be truncated (has EXPORT CONFIG but no END CONFIG)."""
+    pass
+
+
+def check_for_truncated_export(content: str) -> Optional[str]:
+    """
+    Check if content appears to be a truncated export.
+
+    Returns an error message if truncated, None if OK.
+    """
+    has_export_config = "=== EXPORT CONFIG" in content
+    has_end_config = "=== END CONFIG ===" in content
+
+    if has_export_config and not has_end_config:
+        return "Export appears truncated: found '=== EXPORT CONFIG ===' but no '=== END CONFIG ===' marker"
+
+    return None
+
+
 def extract_config_block(content: str) -> Optional[str]:
     """Extract the first EXPORT CONFIG block from file content."""
+    # Check for truncation first
+    truncation_error = check_for_truncated_export(content)
+    if truncation_error:
+        raise TruncatedExportError(truncation_error)
+
     blocks = extract_all_config_blocks(content)
     return blocks[0] if blocks else None
 
@@ -127,15 +152,15 @@ def extract_all_config_blocks(content: str) -> List[str]:
     """
     Extract all EXPORT CONFIG blocks from file content.
 
-    Handles split exports where multiple configs exist (e.g., Work and Planning).
-    Supports both labeled configs like "=== EXPORT CONFIG (Work) ===" and
+    Handles split exports where multiple configs exist (e.g., Personal and Planning).
+    Supports both labeled configs like "=== EXPORT CONFIG (Personal) ===" and
     plain "=== EXPORT CONFIG ===" markers.
 
     Returns:
         List of config block contents (without markers)
     """
     # Handle both labeled and plain markers, with or without yaml fence
-    # Labeled: === EXPORT CONFIG (Work) ===
+    # Labeled: === EXPORT CONFIG (Personal) ===
     # Plain: === EXPORT CONFIG ===
     patterns = [
         # With yaml code fence, labeled

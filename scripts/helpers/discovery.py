@@ -1,11 +1,14 @@
 """
 File discovery and git status checking for PKM intake processing.
 
-This module handles finding intake files across projects and checking
-their git status to ensure we only process committed files (by default).
+This module handles finding intake files and checking their git status
+to ensure we only process committed files (by default).
+
+v6 structure:
+    - Global intake: pkm/intake/
 
 Contents:
-    - discover_intake_files(): Find all .md files in intake/ folders
+    - discover_intake_files(): Find all .md/.txt files in intake/
     - is_new_format_file(): Check if file has EXPORT CONFIG block
     - check_git_status(): Determine if files are committed/modified/untracked
 
@@ -23,36 +26,31 @@ import logging
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from .config import INTAKE_SUBDIR, PROJECTS, CONFIG_START_MARKER
+from .config import CONFIG_START_MARKER
 
 
 def discover_intake_files(
     pkm_root: Path,
     projects: List[str] = None,
-    target_project: Optional[str] = None
+    target_project: Optional[str] = None,
+    include_global: bool = True
 ) -> List[Path]:
     """
-    Scan project intake folders for markdown/text files.
+    Scan intake folder for markdown/text files.
 
     Args:
         pkm_root: Root of the PKM repository
-        projects: List of project names to scan (defaults to PROJECTS)
-        target_project: If provided, only scan this project
+        projects: Unused, kept for API compatibility
+        target_project: Unused, kept for API compatibility
+        include_global: Unused, kept for API compatibility
 
     Returns:
         List of file paths sorted by modification time (oldest first)
     """
-    if projects is None:
-        projects = PROJECTS
-
     files = []
-    search_projects = [target_project] if target_project else projects
 
-    for project in search_projects:
-        intake_dir = pkm_root / "projects" / project / INTAKE_SUBDIR
-        if not intake_dir.exists():
-            continue
-
+    intake_dir = pkm_root / "intake"
+    if intake_dir.exists():
         for file in intake_dir.glob("*"):
             if file.suffix.lower() in ['.md', '.txt'] and not file.name.startswith('.'):
                 files.append(file)
@@ -64,7 +62,7 @@ def is_new_format_file(content: str) -> bool:
     """Check if file contains an EXPORT CONFIG block (labeled or plain)."""
     # Check for both plain and labeled markers
     # Plain: === EXPORT CONFIG ===
-    # Labeled: === EXPORT CONFIG (Work) ===
+    # Labeled: === EXPORT CONFIG (Personal) ===
     return "=== EXPORT CONFIG" in content
 
 

@@ -4,6 +4,11 @@ Create a new reference document or update an existing one.
 
 **Source of truth:** `prompts/Prompt - Reference Doc Create Update.md` — read for the 4-phase workflow, UI formatting patterns, update principles, naming conventions, and conflict handling.
 
+## v6 Structure
+
+Reference docs location: `reference/` (flat, tagged with frontmatter)
+Naming convention: `[Category] - [Name].md` or `[Scope] - [Name].md`
+
 ## Workflow Overview
 
 Follow the standard 4-phase workflow from the prompt:
@@ -18,28 +23,28 @@ Follow the standard 4-phase workflow from the prompt:
 
 Ask: create new doc or update existing?
 
-If updating, list candidates from Document Inventory with vscode links:
+If updating, list candidates from `reference/` with vscode links:
 
 ```
-**Reference docs in [project]:**
+**Reference docs:**
 
-| # | Category  | Name                    |
-|---|-----------|-------------------------|
-| 1 | Project   | Project - Vibecoding.md |
-| 2 | Technical | Technical - AWS.md      |
-| 3 | Core      | Job Overview.md         |
+| # | Category  | Name                 |
+|---|-----------|----------------------|
+| 1 | Project   | Project - AICF.md    |
+| 2 | Technical | Technical - AWS.md   |
+| 3 | Core      | Core - Job Overview.md |
 
-**1. Project - Vibecoding.md**
-[Description from Document Inventory]
-open: vscode://file/[full-path]
+**1. Project - AICF.md**
+[Brief description from reading frontmatter]
+open: vscode://file/[full-path-to-reference/Project - AICF.md]
 
 **2. Technical - AWS.md**
-[Description from Document Inventory]
-open: vscode://file/[full-path]
+[Brief description from reading frontmatter]
+open: vscode://file/[full-path-to-reference/Technical - AWS.md]
 
-**3. Job Overview.md**
-[Description from Document Inventory]
-open: vscode://file/[full-path]
+**3. Core - Job Overview.md**
+[Brief description from reading frontmatter]
+open: vscode://file/[full-path-to-reference/Core - Job Overview.md]
 
 Enter a number, or specify a different file path.
 ```
@@ -77,10 +82,11 @@ Approve, modify, or add?
 
 ```
 /project:refdoc
+/project:refdoc reference/Project - AICF.md
 /project:refdoc "Technical - AWS"
 /project:refdoc new
 ```
 
 ## After Completion
 
-After the reference doc is created/updated, offer to run `/sync` to update claude_sync/ directories.
+After the reference doc is created/updated, offer to run `/project:sync` to update bundles.

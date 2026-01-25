@@ -1,19 +1,27 @@
 ---
-version: 2.6.0
-updated: 2026-01-19
+version: 3.0.0
+updated: 2026-01-24
 type: prompt
 project: shared
-tags: []
+tags: [prompt, meta, internal, pkm-system]
 ---
 # Conversation Export
 
 ## Purpose
 
-Produce an export package that enables script-based processing of the conversation. The package includes everything needed to create summary + full transcript file pairs, handle content removal, track transcription corrections, and optionally continue the conversation elsewhere.
+Produce an export package that enables script-based processing of the conversation. The package includes everything needed to create summary + full transcript file pairs, handle content removal, process code blocks, track transcription corrections, and optionally continue the conversation elsewhere.
 
 ## Philosophy
 
-**"Save everything, process later."** No categorization decisions at export time. User says "done," confirms a few options, gets the export package, copies the whole conversation to their intake folder. Scripts handle the rest.
+**"Save everything, process later."** No categorization decisions at export time. User says "done," confirms a few options, gets the export package, copies the whole conversation to their intake folder. `convo-processor` handles the rest.
+
+## v2 Config Format
+
+This prompt generates **v2 format** CONFIG blocks compatible with `convo-processor`. Key differences from v1:
+- `title` + `slug` instead of `filename_base`
+- `sections_remove` instead of `sections_to_remove`
+- `code_blocks` with actions instead of `outputs_to_remove`
+- `sensitivity` section for content that needs redaction per profile
 
 ## Exported Chat Format
 
@@ -57,7 +65,8 @@ Scan the conversation for content that belongs to different projects. Look for s
 
 | Project | Signals |
 |---------|---------|
-| **Home** | Family logistics, household tasks, home projects, schedules |
+| **Personal** | Mood/mental health, intimate/relationship details, self-reflection, therapy-related |
+| **Home** | Family logistics, kids, household tasks, home projects, schedules |
 | **Work** | Work projects, colleagues, technical work tasks, meetings |
 | **Planning** | PKM system design, prompts, workflow improvements, meta-system discussion |
 
@@ -65,14 +74,14 @@ Scan the conversation for content that belongs to different projects. Look for s
 
 > "This conversation has [Project A] and [Project B] content mixed together. Want me to produce split export configs—one for each project with the other project's content removed?"
 
-**User can also request split export directly:** "done, split home/work" or "done, triple split" or similar.
+**User can also request split export directly:** "done, split home/personal" or "done, triple split" or similar.
 
 **If split export confirmed:**
 
 1. Identify which sections belong primarily to which project
 2. For N projects involved, produce N complete export packages, each containing:
    - **Export Config** with:
-     - Differentiated `filename_base` with project suffix (e.g., `2026-01-18-voice-dump-planning`, `2026-01-18-voice-dump-home`)
+     - Differentiated `filename_base` with project suffix (e.g., `2026-01-18-voice-dump-personal`, `2026-01-18-voice-dump-home`)
      - Its own `project:` value
      - `sections_to_remove:` targeting content belonging to OTHER projects (see anchor guidelines below)
      - `transcription_errors_noted:` from KEPT sections only (prevents personal content leaking via error notes)
@@ -83,9 +92,9 @@ Scan the conversation for content that belongs to different projects. Look for s
 **sections_to_remove Anchor Guidelines:**
 
 Be aggressive about removing cross-project content. Each export should focus tightly on its project's content:
-- Planning export: Remove family details, work content, etc.
-- Work export: Remove family content, home projects, etc.
-- Home export: Remove work content, system planning, etc.
+- Personal export: Remove planning/architecture discussions, work content, etc.
+- Planning export: Remove mood/mental health, family details, private information
+- Work export: Remove personal life details, family content, etc.
 
 **Anchor selection rules:**
 
@@ -100,30 +109,30 @@ Be aggressive about removing cross-project content. Each export should focus tig
    sections_to_remove:
      - start_anchor: "All right, trying this as a voice memo"
        end_anchor: "the project was just so damn big."
-       reason: "Planning - system discussion (MESSAGE 0)"
+       reason: "Personal - mood discussion (MESSAGE 0)"
      - start_anchor: "I'm trying this as a voice memo"
        end_anchor: "Cleaned up false starts and repetitions"
-       reason: "Planning - cleaned transcript (MESSAGE 1)"
+       reason: "Personal - cleaned transcript (MESSAGE 1)"
    ```
 
 5. **End anchors must appear AFTER start anchors.** If you get "end anchor appears before start anchor" errors, the anchor matching is wrong.
 
 6. **If processing removes almost everything, that's a bug** in anchor configuration, not "being aggressive enough." Each export should retain substantial relevant content.
 
-7. **Include summary/analysis sections too.** Claude's summary sections at the end also contain project-specific content. Remove sections that belong to other projects (e.g., remove work-related analysis from Planning export).
+7. **Include summary/analysis sections too.** Claude's summary sections at the end also contain project-specific content. Remove "**Mood log content**" sections from Planning export, remove "**System Architecture**" sections from Personal export, etc.
 
 3. Present all configs together, clearly labeled:
    ```
-   === EXPORT CONFIG (Planning) ===
+   === EXPORT CONFIG (Personal) ===
    ...
    === END CONFIG ===
 
-   ## Summary (Planning)
+   ## Summary (Personal)
    ...
 
-   brief_description (Planning): ...
+   brief_description (Personal): ...
 
-   ### Continuation Packet (Planning)
+   ### Continuation Packet (Personal)
    ...
 
    ---
@@ -209,53 +218,81 @@ Output these components in order.
 
 ## Export Package Components
 
-### 1. Export Config Block
+### 1. Export Config Block (v2 Format)
 
 Clearly delimited block for script parsing. **All anchors must be exact quotes from the conversation that the script can search for.**
 
 ```yaml
 === EXPORT CONFIG ===
-filename_base: YYYY-MM-DD-short-topic-slug
-project: planning | work | home
+```yaml
+title: "Descriptive Title for Conversation"
+slug: YYYY-MM-DD-topic-slug
+date: YYYY-MM-DD
+source: claude-projects
+tags: [context, internal]  # context: work | home | personal | meta
 
-outputs: finished_only | keep_all | omit_all
+# Section removal - all variants
+sections_remove:
+  - start: "exact text where section begins"
+    end: "exact text where section ends"
+    description: "brief reason for removal"
+    replacement: "[Section removed: reason]"
 
-sections_to_remove:
-  - start_anchor: "exact text where section begins"
-    start_context: "nearby unique text to disambiguate if needed"
-    end_anchor: "exact text where section ends"
-    end_context: "nearby unique text if needed"
-    reason: "brief description for placeholder"
-  - start_anchor: "another section start"
-    end_anchor: "another section end"
-    reason: "why removed"
+# Section removal - lite variant only (verbose but not sensitive)
+sections_lite_remove:
+  - start: "text marking start of verbose section"
+    end: "text marking end"
+    description: "for lite variant only"
 
-outputs_to_remove:
-  - start_anchor: "first line of code/content to remove"
-    start_context: "unique nearby text"
-    end_anchor: "last line of code/content"
-    end_context: "unique nearby text if needed"
-    reason: "draft iteration of X" | "abandoned attempt" | etc.
+# Code block handling (numbered by position in conversation)
+code_blocks:
+  - id: 1
+    language: python
+    lines: 45
+    description: "main implementation - final version"
+    action: keep
+  - id: 2
+    language: python
+    lines: 30
+    description: "draft attempt, superseded"
+    action: summarize
+  - id: 3
+    language: bash
+    lines: 10
+    description: "debug commands, not needed"
+    action: remove
 
-transcription_replacements:
-  - original_text: "exact messy text AS IT APPEARS in the conversation"
-    cleaned_text: |
-      The cleaned up version of what was said.
-      Can be multiple lines.
+# Sensitivity - terms/sections needing redaction for some profiles
+sensitivity:
+  terms:
+    health:
+      - specific health term
+    personal:
+      - private detail
+    names:
+      - Person Name
+    financial:
+      - dollar amount or account
 
-mid_conversation_transcriptions:
-  - raw_anchor: "exact first 15-25 words including punctuation"
-    cleaned_follows: true
-
-transcription_errors_noted:
-  - error: "misheard word" -> "correct word"
-    context: "brief context"
-  - error: "another error" -> "correction"
-    context: "where it appeared"
-
-continuation_packet: yes | no
+# Transcription cleanup
+transcription:
+  replacements:
+    - original: "exact messy text AS IT APPEARS"
+      cleaned: |
+        The cleaned up version of what was said.
+        Can be multiple lines.
+  corrections_noted:
+    - error: "misheard word -> correct word"
+      context: "brief context"
+```
 === END CONFIG ===
 ```
+
+**v2 format notes:**
+- `title` is human-readable, `slug` is the URL-friendly filename
+- `sections_remove` uses `start`/`end` (not `start_anchor`/`end_anchor`)
+- `code_blocks` replaces `outputs_to_remove` - specify action per block
+- `sensitivity` enables profile-based redaction (work redacts more than personal)
 
 ### 2. Summary Section
 
@@ -368,69 +405,91 @@ The script parses the exported chat and needs to find exact locations for remova
 
 **Removing a tangent (spans multiple messages):**
 ```yaml
-sections_to_remove:
-  - start_anchor: "let me try checking the permissions"
-    start_context: "what if we look at the IAM role"
-    end_anchor: "okay, that wasn't the issue"
-    reason: "IAM permissions debugging tangent"
+sections_remove:
+  - start: "let me try checking the permissions"
+    end: "okay, that wasn't the issue"
+    description: "IAM permissions debugging tangent"
+    replacement: "[Removed: debugging tangent]"
 ```
 
-**Removing a draft code block:**
+**Code block handling:**
 ```yaml
-outputs_to_remove:
-  - start_anchor: "def broken_attempt():"
-    end_anchor: "return None  # TODO fix this"
-    reason: "abandoned draft of processing function"
+code_blocks:
+  # Keep final working version
+  - id: 3
+    language: python
+    lines: 50
+    description: "final implementation"
+    action: keep
+  # Summarize early draft (replaced "[Code: 30 lines python - first attempt]")
+  - id: 1
+    language: python
+    lines: 30
+    description: "first attempt, superseded"
+    action: summarize
+  # Remove debugging code entirely
+  - id: 2
+    language: bash
+    lines: 5
+    description: "debug commands"
+    action: remove
 ```
 
-**Removing one of several similar iterations:**
+**Sensitivity terms (for profile-based redaction):**
 ```yaml
-outputs_to_remove:
-  - start_anchor: "def process_file(path):"
-    start_context: "let me try a different approach"
-    end_anchor: "return results"
-    end_context: "that's still not quite right"
-    reason: "second draft iteration"
+sensitivity:
+  terms:
+    health:
+      - "my anxiety medication"
+      - "therapy appointment"
+    names:
+      - "John Smith"
+      - "Acme Corp"
+    financial:
+      - "$150,000"
 ```
 
 **Transcription replacement:**
 ```yaml
-transcription_replacements:
-  - original_text: "I went to the salmon place and updated the certificates"
-    cleaned_text: |
-      I went to the SAML configuration page and updated the certificates.
-      The SSO settings needed the new IdP metadata.
+transcription:
+  replacements:
+    - original: "I went to the salmon place and updated the certificates"
+      cleaned: |
+        I went to the SAML configuration page and updated the certificates.
+        The SSO settings needed the new IdP metadata.
 ```
 
-Note: `original_text` must be the **exact raw text** as it appears in the conversation (before any cleanup). The script will find this and replace it with `cleaned_text`.
+Note: `original` must be the **exact raw text** as it appears in the conversation (before any cleanup). The script will find this and replace it with `cleaned`.
 
 ---
 
-## Outputs Handling
+## Code Block Handling
 
-**"Outputs"** = code, documents, structured content created during conversation:
+**"Code blocks"** = code, documents, structured content created during conversation:
 - Code (scripts, functions, configs)
 - Drafted documents (prompts, reference docs, reports)
 - Structured outputs (tables, lists, specifications)
 - Any substantial content block that's a deliverable
 
-### Options
+### Actions
 
-| Option | What It Means | Config Action |
+| Action | What It Means | In Transcript |
 |--------|---------------|---------------|
-| `finished_only` (default) | Keep only final versions. Remove drafts, iterations, abandoned attempts. | Populate `outputs_to_remove` with anchors for all non-final versions |
-| `keep_all` | Keep everything, including drafts. | Leave `outputs_to_remove` empty |
-| `omit_all` | Remove all code/content blocks. | Populate `outputs_to_remove` with anchors for ALL outputs |
+| `keep` | Include in full transcript | Block appears as-is |
+| `summarize` | Replace with description (lite variant only) | `[Code: N lines language - description]` |
+| `remove` | Remove entirely | Block removed |
+| `extract` | Write to separate artifact file | `[Code extracted to artifacts/filename]` |
 
-### For `finished_only` (the default)
+### Default Behavior (finished_only)
 
-Review all code blocks and substantial content in the conversation:
+Review all code blocks and number them by position in conversation:
 
 1. **Identify iteration series** — Same function/document revised multiple times
-2. **Keep the final working version** — Usually the last one, or the one confirmed as working
-3. **Add anchors for all others** to `outputs_to_remove`
+2. **Keep the final working version** — `action: keep`
+3. **Summarize earlier drafts** — `action: summarize`
+4. **Remove debug/abandoned code** — `action: remove`
 
-Signs a block is a draft to remove:
+Signs a block should be summarized/removed:
 - Followed by "that's not quite right", "let me fix that", "actually..."
 - Superseded by a later version
 - Contains TODO comments or placeholder code

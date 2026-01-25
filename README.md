@@ -18,7 +18,8 @@ pkm/
 ├── projects/
 │   ├── planning/      # Meta-system: prompts, system design, PKM docs
 │   ├── work/          # Active work: projects, decisions, daily flow
-│   └── home/          # Home projects, family logistics
+│   ├── home/          # Home projects, family logistics
+│   └── personal/      # Self-reflection, sensitive topics
 ```
 
 Each project contains:
@@ -31,15 +32,15 @@ Each project contains:
 
 ## Key Scripts
 
-### `scripts/sync-projects.py`
+### `scripts/sync-prompts.py`
 Syncs shared prompts from `pkm/prompts/` to each project's `claude_sync/` directory.
 
 ```bash
 # See what would happen
-python scripts/sync-projects.py --dry-run --verbose
+python scripts/sync-prompts.py --dry-run --verbose
 
 # Actually sync
-python scripts/sync-projects.py
+python scripts/sync-prompts.py
 ```
 
 ### `scripts/create-pkm-structure.sh`
@@ -47,7 +48,7 @@ Creates the full directory structure (run once during setup).
 
 ## Workflow Overview
 
-1. **Daily conversations** in Claude Projects (Work, Home, Planning)
+1. **Daily conversations** in Claude Projects (Work, Home, Personal, Planning)
 2. **Export conversations** with "done" command → saved to project's intake folder
 3. **Sync to repository** → intake gets processed into history/
 4. **Mine for insights** → extract valuable content into reference docs
@@ -60,6 +61,7 @@ Creates the full directory structure (run once during setup).
 | Planning | Meta-system: prompts, system design | Planning |
 | Work | Active work: projects, decisions | Work |
 | Home | Home projects, family logistics | Home + Groceries |
+| Personal | Self-reflection, sensitive topics | Personal |
 
 ## Version History
 

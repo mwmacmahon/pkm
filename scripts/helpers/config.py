@@ -34,15 +34,60 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).parent.parent.resolve()  # scripts/
 PKM_ROOT = SCRIPT_DIR.parent  # pkm/
 
+# =============================================================================
+# v6 Directory Structure (flat, tag-based)
+# =============================================================================
+
+# Top-level directories
+REFERENCE_DIR = PKM_ROOT / "reference"
+CAPTURED_DIR = REFERENCE_DIR / "captured"
+ARTIFACTS_DIR = REFERENCE_DIR / "artifacts"
+KNOWLEDGE_CAPTURE_DIR = PKM_ROOT / "knowledge-capture"
+BUNDLES_DIR = PKM_ROOT / "bundles"
+PROMPTS_DIR = PKM_ROOT / "prompts"
+CONFIG_DIR = PKM_ROOT / "config"
+INTAKE_DIR = PKM_ROOT / "intake"
+
+# Configuration files
+BUNDLES_CONFIG = CONFIG_DIR / "bundles.yaml"
+TAGS_CONFIG = CONFIG_DIR / "tags.yaml"
+
+# Valid scopes (replaces project names for v2)
+SCOPES = ["work", "home", "personal", "meta", "shared"]
+
+# =============================================================================
+# Legacy Directory Structure (for intake compatibility during transition)
+# =============================================================================
+
 INTAKE_SUBDIR = "intake"
-HISTORY_SUBDIR = "history"
-KNOWLEDGE_CAPTURE_SUBDIR = "knowledge-capture"
-RAW_SUBDIR = "raw"
 PROCESSED_SUBDIR = "processed"
 REFERENCE_SUBDIR = "reference"
 
-# Valid project names
-PROJECTS = ["planning", "work", "home"]
+# Old structure under reference/ (deprecated, kept for migration)
+REFERENCE_SUMMARY_SUBDIR = "summary"
+REFERENCE_TRANSCRIPTS_SUBDIR = "transcripts"
+TRANSCRIPTS_STANDARD_SUBDIR = "standard"
+TRANSCRIPTS_LITE_SUBDIR = "lite"
+TRANSCRIPTS_RAW_SUBDIR = "raw"
+REFERENCE_ARTIFACTS_SUBDIR = "artifacts"
+
+# Mining queue subdir name (used in legacy paths)
+KNOWLEDGE_CAPTURE_SUBDIR = "knowledge-capture"
+
+# Legacy paths (for migration compatibility)
+LEGACY_HISTORY_SUBDIR = "history"
+LEGACY_RAW_SUBDIR = "raw"
+
+# Valid project names (legacy, maps to scopes)
+PROJECTS = ["planning", "work", "home", "personal"]
+
+# Project to scope mapping
+PROJECT_TO_SCOPE = {
+    "planning": "meta",
+    "work": "work",
+    "home": "home",
+    "personal": "personal",
+}
 
 # =============================================================================
 # File Naming

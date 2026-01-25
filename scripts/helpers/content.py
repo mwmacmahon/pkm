@@ -22,6 +22,7 @@ Contents:
     - strip_frontmatter(): Remove YAML frontmatter
     - infer_message_roles(): Guess roles for UNKNOWN messages
     - renumber_messages_one_indexed(): Convert 0-based to 1-based numbering
+    - add_transcript_references(): Add transcript references to summary content
 
 Usage:
     from helpers.content import (
@@ -650,6 +651,54 @@ def renumber_messages_one_indexed(content: str) -> str:
         increment_match,
         content
     )
+
+
+def add_transcript_references(
+    summary_content: str,
+    transcript_filenames: List[str]
+) -> str:
+    """
+    Add a "Related Transcripts:" section to summary content after frontmatter.
+
+    Args:
+        summary_content: Summary content (with or without frontmatter)
+        transcript_filenames: List of transcript filenames to reference
+
+    Returns:
+        Summary content with transcript references inserted
+    """
+    if not transcript_filenames:
+        return summary_content
+
+    # Format the transcript reference(s)
+    if len(transcript_filenames) == 1:
+        ref_line = f"**Related Transcripts:** {transcript_filenames[0]}"
+    else:
+        ref_line = "**Related Transcripts:**\n" + "\n".join(f"- {f}" for f in transcript_filenames)
+
+    # Find where to insert (after frontmatter if present)
+    if summary_content.strip().startswith('---'):
+        # Find the closing ---
+        lines = summary_content.split('\n')
+        in_frontmatter = False
+        end_idx = 0
+
+        for i, line in enumerate(lines):
+            if line.strip() == '---':
+                if not in_frontmatter:
+                    in_frontmatter = True
+                else:
+                    end_idx = i + 1
+                    break
+
+        if end_idx > 0:
+            # Insert after frontmatter
+            before = '\n'.join(lines[:end_idx])
+            after = '\n'.join(lines[end_idx:]).lstrip('\n')
+            return f"{before}\n\n{ref_line}\n\n{after}"
+
+    # No frontmatter, insert at beginning
+    return f"{ref_line}\n\n{summary_content}"
 
 
 def consolidate_transcription_fixes(

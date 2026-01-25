@@ -37,7 +37,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from .config import TRACKER_FILENAME, TRACKER_VERSION, REFERENCE_SUBDIR
+from .config import TRACKER_FILENAME, TRACKER_VERSION, REFERENCE_SUBDIR, PROJECT_TO_SCOPE
 
 
 def get_current_timestamp() -> str:
@@ -84,11 +84,11 @@ def get_tracker_path(pkm_root: Path, project: str) -> Path:
 
 def generate_frontmatter(file_type: str, project: str, filename_base: str) -> str:
     """
-    Generate YAML frontmatter for output files.
+    Generate YAML frontmatter for output files with v6 tags.
 
     Args:
-        file_type: One of 'history-summary', 'history-transcript', 'history-raw'
-        project: Project name (planning, work, home)
+        file_type: One of 'reference-summary', 'reference-transcript', 'reference-raw'
+        project: Project name (planning, work, home, personal)
         filename_base: The base filename (e.g., '2026-01-16-cursor-privacy')
 
     Returns:
@@ -98,12 +98,26 @@ def generate_frontmatter(file_type: str, project: str, filename_base: str) -> st
     date_match = re.match(r'^(\d{4}-\d{2}-\d{2})', filename_base)
     date_str = date_match.group(1) if date_match else get_current_timestamp().split()[0]
 
+    # Map project to scope
+    scope = PROJECT_TO_SCOPE.get(project, project)
+
+    # Map file_type to v6 type tag
+    type_mapping = {
+        'reference-summary': 'summary',
+        'reference-transcript': 'transcript',
+        'reference-raw': 'transcript',  # raw is still a transcript variant
+    }
+    type_tag = type_mapping.get(file_type, 'reference')
+
+    # Build tags list
+    tags = [type_tag, scope, 'internal', 'unmined']
+
     return f"""---
 version: 1.0.0
 updated: {date_str}
 type: {file_type}
 project: {project}
-tags: []
+tags: [{', '.join(tags)}]
 ---
 
 """

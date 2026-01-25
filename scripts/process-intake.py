@@ -39,6 +39,7 @@ from helpers.parsing import (
     parse_config_block,
     validate_config,
     extract_brief_description,
+    check_for_truncated_export,
 )
 from helpers.content import (
     remove_by_anchors,
@@ -50,9 +51,10 @@ from helpers.content import (
     truncate_at_export_config,
     renumber_messages_one_indexed,
     consolidate_transcription_fixes,
+    add_transcript_references,
 )
-from helpers.tracker import generate_frontmatter, update_tracker
-from helpers.output import write_output_file, move_to_processed
+from helpers.tracker import generate_frontmatter
+from helpers.output import write_output_file, move_to_processed, copy_to_mining_queue
 
 
 # =============================================================================
@@ -258,12 +260,16 @@ def process_single_config(
     # Add YAML frontmatter
     if not summary_content.strip().startswith('---'):
         summary_content = generate_frontmatter(
-            'history-summary', config.project, config.filename_base
+            'reference-summary', config.project, config.filename_base
         ) + summary_content
 
     transcript_content = generate_frontmatter(
-        'history-transcript', config.project, config.filename_base
+        'reference-transcript', config.project, config.filename_base
     ) + transcript_content
+
+    # Add transcript reference to summary
+    transcript_filename = f"Transcript - {config.filename_base}.md"
+    summary_content = add_transcript_references(summary_content, [transcript_filename])
 
     # Write output files
     summary_path = write_output_file(
@@ -271,29 +277,28 @@ def process_single_config(
         summary_content, pkm_root, dry_run, logger
     )
 
+    # Write transcript to reference/transcripts/standard/
     transcript_path = write_output_file(
-        config.project, config.filename_base, "knowledge-capture",
+        config.project, config.filename_base, "transcript",
         transcript_content, pkm_root, dry_run, logger
+    )
+
+    # Copy transcript to knowledge-capture/ (mining queue)
+    copy_to_mining_queue(
+        config.project, config.filename_base, transcript_content,
+        pkm_root, dry_run, logger
     )
 
     # Only write raw files to source project (for split exports, raw stays with original)
     raw_path = None
     if is_source_project:
         raw_content = generate_frontmatter(
-            'history-raw', config.project, config.filename_base
+            'reference-raw', config.project, config.filename_base
         ) + full_content
         raw_path = write_output_file(
             config.project, config.filename_base, "raw",
             raw_content, pkm_root, dry_run, logger
         )
-
-    # Update tracker (raw_path may be None for non-source projects in split exports)
-    if summary_path and transcript_path:
-        update_tracker(pkm_root, config.project, config.filename_base,
-                      config.brief_description, dry_run, logger)
-    elif dry_run:
-        update_tracker(pkm_root, config.project, config.filename_base,
-                      config.brief_description, dry_run, logger)
 
     return ProcessingResult(
         success=True,
@@ -337,6 +342,15 @@ def process_file(
             skipped_reason="legacy format (no EXPORT CONFIG block)"
         )
 
+    # Check for truncated export (has EXPORT CONFIG but no END CONFIG)
+    truncation_error = check_for_truncated_export(content)
+    if truncation_error:
+        return ProcessingResult(
+            success=False,
+            input_file=file_path,
+            error=truncation_error
+        )
+
     # Extract all config blocks (supports split exports)
     config_blocks = extract_all_config_blocks(content)
     if not config_blocks:
@@ -350,7 +364,7 @@ def process_file(
     if len(config_blocks) > 1:
         logger.info(f"  Found {len(config_blocks)} export configs (split export)")
 
-        # Determine source project from intake path (e.g., projects/work/intake/ -> work)
+        # Determine source project from intake path (e.g., projects/personal/intake/ -> personal)
         source_project = None
         for part in file_path.parts:
             if part in PROJECTS:
@@ -485,17 +499,21 @@ def process_file(
     # Summary may already have frontmatter from the export, check first
     if not summary_content.strip().startswith('---'):
         summary_content = generate_frontmatter(
-            'history-summary', config.project, config.filename_base
+            'reference-summary', config.project, config.filename_base
         ) + summary_content
 
     # Transcript and raw always need frontmatter added
     transcript_content = generate_frontmatter(
-        'history-transcript', config.project, config.filename_base
+        'reference-transcript', config.project, config.filename_base
     ) + transcript_content
 
     raw_content = generate_frontmatter(
-        'history-raw', config.project, config.filename_base
+        'reference-raw', config.project, config.filename_base
     ) + full_content
+
+    # Add transcript reference to summary
+    transcript_filename = f"Transcript - {config.filename_base}.md"
+    summary_content = add_transcript_references(summary_content, [transcript_filename])
 
     metrics.summary_lines = len(summary_content.split('\n'))
     metrics.full_lines = len(raw_content.split('\n'))
@@ -506,9 +524,16 @@ def process_file(
         summary_content, pkm_root, dry_run, logger
     )
 
+    # Write transcript to reference/transcripts/standard/
     transcript_path = write_output_file(
-        config.project, config.filename_base, "knowledge-capture",
+        config.project, config.filename_base, "transcript",
         transcript_content, pkm_root, dry_run, logger
+    )
+
+    # Copy transcript to knowledge-capture/ (mining queue)
+    copy_to_mining_queue(
+        config.project, config.filename_base, transcript_content,
+        pkm_root, dry_run, logger
     )
 
     raw_path = write_output_file(
@@ -538,8 +563,6 @@ def process_file(
                 metrics=metrics
             )
         elif action == "quit":
-            update_tracker(pkm_root, config.project, config.filename_base,
-                          config.brief_description, dry_run, logger)
             result = ProcessingResult(
                 success=True,
                 input_file=file_path,
@@ -549,15 +572,6 @@ def process_file(
             )
             result.error = "QUIT_REQUESTED"
             return result
-        else:
-            update_tracker(pkm_root, config.project, config.filename_base,
-                          config.brief_description, dry_run, logger)
-    elif not interactive and not dry_run and output_files:
-        update_tracker(pkm_root, config.project, config.filename_base,
-                      config.brief_description, dry_run, logger)
-    elif dry_run:
-        update_tracker(pkm_root, config.project, config.filename_base,
-                      config.brief_description, dry_run, logger)
 
     return ProcessingResult(
         success=True,

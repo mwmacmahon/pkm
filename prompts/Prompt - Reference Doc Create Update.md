@@ -3,7 +3,7 @@ version: 3.0.0
 updated: 2026-01-16
 type: prompt
 project: shared
-tags: []
+tags: [prompt, meta, internal, pkm-system]
 ---
 # Reference Doc Create / Update
 
@@ -38,9 +38,13 @@ If unclear, suggest likely targets based on the content, or offer to create a ne
 ```
 | # | Category  | Name                 |
 |---|-----------|----------------------|
-| 1 | Technical | Technical - AWS.md   |
+| 1 | Project   | Project - AICF.md    |
+| 2 | Technical | Technical - AWS.md   |
 
-**1. Technical - AWS.md**
+**1. Project - AICF.md**
+[Description from Document Inventory]
+
+**2. Technical - AWS.md**
 [Description from Document Inventory]
 
 Enter a number, or specify a different file.
@@ -157,7 +161,7 @@ Clarify the update type:
    |Category    |Pattern               |Examples                               |
    |------------|----------------------|---------------------------------------|
    |Core Context|`[Descriptive Name]`  |`Job Overview`, `Career & Compliance`  |
-   |Projects    |`Project - [Name]`    |`Project - Vibecoding`, `Project - Learning JS`      |
+   |Projects    |`Project - [Name]`    |`Project - AICF`, `Project - CRA`      |
    |Environment |`Environment - [Name]`|`Environment - Sandbox`                |
    |Technical   |`Technical - [Domain]`|`Technical - AWS`, `Technical - Python`|
    |Artifact    |`Artifact - [Name]`   |`Artifact - Claude Code vs Cursor`     |

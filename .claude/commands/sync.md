@@ -1,47 +1,89 @@
 # /project:sync - Sync content to Claude Projects
 
-Sync prompts, reference docs, and history summaries to `claude_sync/` directories for upload to Claude Projects.
+Generate bundles from reference docs for upload to Claude Projects.
 
 ## Instructions
 
-1. Run the sync script with the desired summary mode:
-   ```bash
-   python scripts/sync-projects.py --verbose
-   ```
+### 1. Run the Sync Script
 
-2. Review the output:
-   - Phase 1: Shared prompts synced to all projects
-   - Phase 2: Project-specific content + summaries synced
-   - Phase 3: Cross-project content aggregated to planning
+```bash
+python scripts/sync.py --verbose
+```
 
-3. After syncing:
-   - Upload updated files from `claude_sync/` to Claude Projects
-   - Or use the files as context in Claude Code
+The sync script now uses **profile-based redaction**:
+- Each bundle is mapped to a profile (work → work, general → general, meta → meta)
+- Profiles define which sensitivity categories to redact
+- Captured conversations are processed through convo-processor with appropriate `--redact` flags
 
-## Summary Modes
+### 2. Review the Output
 
-Control which history summaries are synced with `--summaries`:
+The script will show:
+- Profile used for each bundle
+- Redaction categories applied
+- Files matched per bundle (work, general, meta, shared)
+- Tag-based filtering applied
+- Output written to `bundles/`
 
-| Mode | Flag | Behavior |
-|------|------|----------|
-| All (default) | `--summaries all` | Sync all summaries including mined |
-| Unmined only | `--summaries unmined` | Only sync summaries not yet mined |
-| None | `--summaries none` | Don't sync any history summaries |
+### 3. Upload to Claude Projects
+
+After syncing:
+- Upload files from `bundles/{bundle-name}/` to corresponding Claude Projects
+- Work bundle → Work project (redacted: health, personal, names, financial)
+- General bundle → General project (redacted: health, financial)
+- Meta bundle → Planning project (no redaction)
+
+## Profile System
+
+Profiles are defined in `config/profiles/`:
+
+| Profile | Bundle | Redacts |
+|---------|--------|---------|
+| work | work | health, personal, names, financial |
+| general | general, shared | health, financial |
+| meta | meta | (none) |
+
+Profile settings:
+- `redaction.categories`: List of sensitivity categories to redact
+- `variants.generate_lite`: Whether to prefer lite transcripts
+- `output.prefer_lite`: Whether bundle should use lite variants
+
+## Bundles
+
+Bundles are defined in `config/bundles.yaml`:
+
+| Bundle | Description | Include | Exclude |
+|--------|-------------|---------|---------|
+| work | Work-related content | scope:work | sensitive |
+| general | Home/personal content | scope:home,personal | sensitive |
+| meta | PKM system docs | scope:meta | sensitive |
+| shared | Cross-scope | scope:shared | sensitive |
+
+## How Redaction Works
+
+1. For each bundle, sync.py loads the corresponding profile
+2. For captured conversations with canonical files:
+   - Runs `convo-processor variants --redact {categories}`
+   - Uses the redacted variants in the bundle
+3. For non-captured files (reference docs, prompts):
+   - Copies directly (no redaction needed)
+
+Example for work bundle:
+```
+canonical.md → convo-processor variants --redact health,personal,names,financial → transcript.md (redacted)
+```
 
 ## Usage
 
 ```
-/project:sync                    # Default: all summaries
-/project:sync --summaries all    # Explicit: all summaries
-/project:sync --summaries unmined # Only unmined summaries
-/project:sync --summaries none   # No summaries
+/project:sync                    # Sync all bundles
+/project:sync --bundle work      # Sync specific bundle
 /project:sync --dry-run          # Preview without changes
+/project:sync --verbose          # Show detailed output
 ```
 
-## Arguments
+## Options
 
-Pass arguments after the skill name:
-- `--summaries {all,unmined,none}` or `-s`: Summary sync mode
+- `--bundle {name}` or `-b`: Sync specific bundle only
 - `--dry-run` or `-n`: Preview without making changes
 - `--verbose` or `-v`: Show detailed output
 

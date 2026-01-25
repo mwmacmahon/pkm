@@ -1,24 +1,53 @@
 """
-Output file writing for PKM intake processing.
+Output file writing for PKM intake processing (v6 structure).
 
-This module handles writing the processed output files to subfolders:
-- history/summary/Summary - {filename_base}.md
-- history/knowledge-capture/Transcript - {filename_base}.md
-- history/raw/Raw - {filename_base}.md
+This module handles writing processed output files to the v6 flat structure:
+- reference/captured/YYYY-MM/YYYY-MM-DD-slug/transcript.md
+- reference/captured/YYYY-MM/YYYY-MM-DD-slug/summary.md
+- reference/captured/YYYY-MM/YYYY-MM-DD-slug/raw.md
+- reference/captured/YYYY-MM/YYYY-MM-DD-slug/transcript-lite.md (if applicable)
 
-It also handles moving processed input files to the processed/ subdirectory.
-
-This module is fairly stable - the output format rarely changes.
+It also:
+- Copies unmined transcripts to knowledge-capture/YYYY-MM/ (mining queue)
+- Handles moving processed input files to the processed/ subdirectory
 
 Usage:
-    from helpers.output import write_output_file, move_to_processed
+    from helpers.output import write_output_file, move_to_processed, copy_to_mining_queue
 """
 
 import logging
+import re
 from pathlib import Path
 from typing import Optional
 
-from .config import HISTORY_SUBDIR, KNOWLEDGE_CAPTURE_SUBDIR, RAW_SUBDIR
+from .config import (
+    PKM_ROOT,
+    REFERENCE_DIR,
+    CAPTURED_DIR,
+    KNOWLEDGE_CAPTURE_DIR,
+)
+
+
+def extract_date_from_slug(filename_base: str) -> tuple[str, str]:
+    """
+    Extract YYYY-MM and full slug from filename base.
+
+    Args:
+        filename_base: The YYYY-MM-DD-slug base name
+
+    Returns:
+        Tuple of (month_dir, slug) e.g. ("2026-01", "2026-01-23-topic")
+    """
+    # Extract YYYY-MM from the start
+    match = re.match(r'^(\d{4}-\d{2})-\d{2}', filename_base)
+    if match:
+        month_dir = match.group(1)
+    else:
+        # Fallback: use current date structure
+        from datetime import datetime
+        month_dir = datetime.now().strftime("%Y-%m")
+
+    return month_dir, filename_base
 
 
 def write_output_file(
@@ -31,17 +60,17 @@ def write_output_file(
     logger: logging.Logger
 ) -> Optional[Path]:
     """
-    Write processed content to history subfolder.
+    Write processed content to v6 reference structure.
 
     Creates files at:
-    - history/summary/Summary - {filename_base}.md
-    - history/knowledge-capture/Transcript - {filename_base}.md
-    - history/raw/Raw - {filename_base}.md
+    - reference/captured/YYYY-MM/YYYY-MM-DD-slug/transcript.md
+    - reference/captured/YYYY-MM/YYYY-MM-DD-slug/summary.md
+    - reference/captured/YYYY-MM/YYYY-MM-DD-slug/raw.md
 
     Args:
-        project: Project name
+        project: Project name (used for context tag, not path)
         filename_base: The YYYY-MM-DD-slug base name
-        file_type: One of "summary", "knowledge-capture", or "raw"
+        file_type: One of "summary", "transcript", or "raw"
         content: Content to write
         pkm_root: Root of the PKM repository
         dry_run: If True, don't actually write
@@ -50,24 +79,74 @@ def write_output_file(
     Returns:
         Path to written file, or None if dry_run or error
     """
-    # Map file_type to subdirectory and filename prefix
-    type_mapping = {
-        "summary": ("summary", "Summary"),
-        "knowledge-capture": (KNOWLEDGE_CAPTURE_SUBDIR, "Transcript"),
-        "raw": (RAW_SUBDIR, "Raw"),
+    # Map file_type to output filename
+    type_to_filename = {
+        "summary": "summary.md",
+        "transcript": "transcript.md",
+        "raw": "raw.md",
+        "transcript-lite": "transcript-lite.md",
     }
 
-    subdir, prefix = type_mapping.get(file_type, (file_type, file_type.title()))
-    output_dir = pkm_root / "projects" / project / HISTORY_SUBDIR / subdir
-    output_path = output_dir / f"{prefix} - {filename_base}.md"
+    if file_type not in type_to_filename:
+        logger.error(f"  Unknown file type: {file_type}")
+        return None
+
+    # Extract month directory and build path
+    month_dir, slug = extract_date_from_slug(filename_base)
+
+    # v6 structure: reference/captured/YYYY-MM/YYYY-MM-DD-slug/
+    output_dir = pkm_root / "reference" / "captured" / month_dir / slug
+    output_filename = type_to_filename[file_type]
+    output_path = output_dir / output_filename
 
     if dry_run:
-        logger.info(f"  WOULD WRITE: {output_path} ({len(content)} bytes)")
+        logger.info(f"  WOULD WRITE: {output_path.relative_to(pkm_root)} ({len(content)} bytes)")
         return None
 
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path.write_text(content, encoding='utf-8')
     logger.info(f"  -> {output_path.relative_to(pkm_root)}")
+    return output_path
+
+
+def copy_to_mining_queue(
+    project: str,
+    filename_base: str,
+    content: str,
+    pkm_root: Path,
+    dry_run: bool,
+    logger: logging.Logger
+) -> Optional[Path]:
+    """
+    Copy a transcript to the knowledge-capture/ mining queue.
+
+    The mining queue is at: knowledge-capture/YYYY-MM/YYYY-MM-DD-slug.md
+
+    Args:
+        project: Project name (used for context, not path)
+        filename_base: The YYYY-MM-DD-slug base name
+        content: Transcript content to write
+        pkm_root: Root of the PKM repository
+        dry_run: If True, don't actually write
+        logger: Logger for reporting
+
+    Returns:
+        Path to written file, or None if dry_run or error
+    """
+    # Extract month directory
+    month_dir, slug = extract_date_from_slug(filename_base)
+
+    # v6 structure: knowledge-capture/YYYY-MM/YYYY-MM-DD-slug.md
+    output_dir = pkm_root / "knowledge-capture" / month_dir
+    output_path = output_dir / f"{slug}.md"
+
+    if dry_run:
+        logger.info(f"  WOULD COPY to mining queue: {output_path.relative_to(pkm_root)}")
+        return None
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(content, encoding='utf-8')
+    logger.info(f"  -> mining queue: {output_path.relative_to(pkm_root)}")
     return output_path
 
 
@@ -115,18 +194,36 @@ def move_to_processed(
         return False
 
 
-def ensure_output_dir(pkm_root: Path, project: str) -> Path:
+def ensure_output_dir(pkm_root: Path, project: str = None) -> Path:
     """
-    Ensure the history output directory exists.
+    Ensure the reference output directory exists.
+
+    For v6, this just ensures reference/ exists (no project nesting).
 
     Args:
         pkm_root: Root of the PKM repository
-        project: Project name
+        project: Project name (ignored in v6, kept for API compatibility)
 
     Returns:
-        Path to the history directory
+        Path to the reference directory
     """
-    output_dir = pkm_root / "projects" / project / HISTORY_SUBDIR
+    output_dir = pkm_root / "reference"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir
+
+
+def ensure_captured_dir(pkm_root: Path, month: str) -> Path:
+    """
+    Ensure the captured month directory exists.
+
+    Args:
+        pkm_root: Root of the PKM repository
+        month: Month string in YYYY-MM format
+
+    Returns:
+        Path to the captured month directory
+    """
+    output_dir = pkm_root / "reference" / "captured" / month
     output_dir.mkdir(parents=True, exist_ok=True)
     return output_dir
 
