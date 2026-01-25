@@ -93,8 +93,7 @@ PROJECT_TO_SCOPE = {
 # File Naming
 # =============================================================================
 
-TRACKER_FILENAME = "History Tracker.md"
-TRACKER_VERSION = "1.0.0"
+# (Legacy tracker constants removed - v2 uses delete-when-done model)
 
 # =============================================================================
 # Parsing Patterns

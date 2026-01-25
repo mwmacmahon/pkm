@@ -30,8 +30,8 @@ If unclear, suggest likely targets based on the content, or offer to create a ne
 
 **What's the source?**
 - **This conversation** — insights, decisions, or content from the current chat
-- **History item(s)** — processed conversations in `history/`, tracked in History Tracker
-- **Both** — combine current discussion with archived material
+- **Mining queue** — transcripts in `knowledge-capture/` awaiting insight extraction
+- **Both** — combine current discussion with queued transcripts
 
 **Present options as table + details:**
 
@@ -50,7 +50,7 @@ If unclear, suggest likely targets based on the content, or offer to create a ne
 Enter a number, or specify a different file.
 ```
 
-For history items:
+For mining queue items:
 
 ```
 | # | Date       | Topic                    |
@@ -59,10 +59,10 @@ For history items:
 | 2 | 2026-01-15 | chat-export-testing      |
 
 **1. cursor-privacy-deep-dive**
-[Description from History Tracker]
+[Brief description of conversation content]
 
 **2. chat-export-testing**
-[Description from History Tracker]
+[Brief description of conversation content]
 
 Enter a number, or specify a different file.
 ```
@@ -115,8 +115,7 @@ Only after user approves drafts:
 1. Make the actual file edits
 2. Update `updated` timestamp in frontmatter
 3. Update Document Inventory if new doc created
-4. Update History Tracker if content came from history items
-5. Move mined summaries to `history/mined/` subfolder
+4. Delete mined files from `knowledge-capture/` (canonical stays in `reference/transcripts/`)
 
 ---
 
@@ -129,18 +128,18 @@ Before updating a ref doc:
 1. **Always read the current version** — use Read tool to get the actual file
 2. **Don't work from memory** — always have the current content in context before editing
 
-### Reading Source History Items
+### Reading Source Transcripts
 
-If mining from history:
+If mining from knowledge-capture:
 
-1. **Check History Tracker** — `projects/[name]/reference/History Tracker.md` lists unmined items
-2. **Read summary first** — `history/summary/Summary - YYYY-MM-DD-topic.md` gives overview
-3. **Read transcript if needed** — `history/knowledge-capture/Transcript - YYYY-MM-DD-topic.md` has clean content
+1. **Check mining queue** — `knowledge-capture/YYYY-MM/` contains transcripts awaiting mining
+2. **Read canonical file** — `reference/transcripts/YYYY-MM/transcript-canonical-YYYY-MM-DD-topic.md` has full content
+3. **Read summary variant if needed** — Run `/project:sync` to generate summary in `bundles/`
 
-### Using Tracker and Inventory
+### Using Document Inventory
 
-- **History Tracker** (per project, in `reference/`) — tracks history item status: Awaiting → Processed → Mined
-- **Document Inventory** (per project, in `reference/`) — authoritative list of ref docs and naming conventions
+- **Document Inventory** (per scope, in `reference/`) — authoritative list of ref docs and naming conventions
+- **Mining queue** (`knowledge-capture/`) — delete files when mined (canonical stays in `reference/transcripts/`)
 
 ---
 

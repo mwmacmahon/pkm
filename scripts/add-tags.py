@@ -5,15 +5,15 @@ add-tags.py
 Batch-add tags to PKM reference documents based on file location and naming patterns.
 
 Infers tags from:
-- File location → scope tag (projects/work/ → work)
-- File prefix → type tag (Transcript → transcript)
+- Filename prefix/suffix → type tag (Transcript → transcript)
+- Filename scope indicators → scope tag ([Scope] - ... → scope)
 - Directory → mining status (knowledge-capture/ → unmined)
 - Default sensitivity: internal (manually upgrade sensitive files later)
 
 Usage:
     python add-tags.py                    # Dry run showing what would change
     python add-tags.py --apply            # Actually modify files
-    python add-tags.py --project personal # Only process personal project
+    python add-tags.py --scope work       # Only process files with 'work' scope
     python add-tags.py --verbose          # Show detailed info
 """
 
@@ -27,7 +27,7 @@ from typing import Dict, List, Optional, Tuple
 # Constants
 SCRIPT_DIR = Path(__file__).parent.resolve()
 PKM_ROOT = SCRIPT_DIR.parent
-PROJECTS = ["planning", "work", "home", "personal"]
+SCOPES = ["work", "home", "personal", "meta"]
 
 
 def setup_logging(verbose: bool) -> logging.Logger:
@@ -85,7 +85,7 @@ def extract_frontmatter(content: str) -> Tuple[Optional[Dict], str, int]:
 
 def infer_tags_from_path(file_path: Path, pkm_root: Path) -> Dict[str, str]:
     """
-    Infer tags based on file path.
+    Infer tags based on file path and filename.
 
     Returns:
         Dict with inferred tag values
@@ -93,32 +93,32 @@ def infer_tags_from_path(file_path: Path, pkm_root: Path) -> Dict[str, str]:
     rel_path = file_path.relative_to(pkm_root)
     parts = rel_path.parts
     tags = {}
+    filename = file_path.stem
 
-    # Infer scope from project directory
-    if len(parts) >= 2 and parts[0] == 'projects':
-        project = parts[1]
-        if project in PROJECTS:
-            tags['scope'] = project
+    # Infer scope from filename pattern: "[Scope] - Name.md"
+    scope_match = re.match(r'^(Work|Home|Personal|Meta)\s*-\s*', filename, re.IGNORECASE)
+    if scope_match:
+        tags['scope'] = scope_match.group(1).lower()
     elif parts[0] == 'prompts':
-        # Shared prompts in root are PKM system infrastructure
+        # Shared prompts are PKM system infrastructure
         tags['scope'] = 'meta'
+    elif 'transcripts' in parts:
+        # Transcripts need scope from content/tags, can't infer from path alone
+        pass
 
     # Infer type from filename prefix
-    filename = file_path.stem
-    if filename.startswith('Transcript-Summary'):
-        tags['type'] = 'summary'
-    elif filename.startswith('Transcript-Lite'):
-        tags['type'] = 'transcript-lite'
-    elif filename.startswith('Transcript'):
+    if filename.startswith('transcript-canonical') or filename.startswith('Transcript'):
         tags['type'] = 'transcript'
-    elif filename.startswith('Raw'):
-        tags['type'] = 'transcript'  # Raw is still a transcript
+    elif filename.startswith('Summary') or '-summary' in filename.lower():
+        tags['type'] = 'summary'
+    elif filename.startswith('transcript-lite') or '-lite' in filename.lower():
+        tags['type'] = 'transcript'
     elif filename.startswith('Artifact'):
         tags['type'] = 'artifact'
     elif filename.startswith('Prompt'):
         tags['type'] = 'prompt'
-    elif 'Inventory' in filename or 'Tracker' in filename:
-        tags['type'] = 'tracker'
+    elif 'Inventory' in filename:
+        tags['type'] = 'reference'
     else:
         # Default to reference for other docs
         tags['type'] = 'reference'
@@ -130,9 +130,9 @@ def infer_tags_from_path(file_path: Path, pkm_root: Path) -> Dict[str, str]:
     # Default sensitivity
     tags['sensitivity'] = 'internal'
 
-    # Infer domain from project
+    # Infer domain from scope
     domain_map = {
-        'planning': 'pkm-system',
+        'meta': 'pkm-system',
         'work': 'work-projects',
         'home': 'family',
         'personal': 'personal',
@@ -210,37 +210,32 @@ def update_frontmatter_tags(content: str, new_tags: List[str]) -> str:
     return '\n'.join(new_lines)
 
 
-def find_markdown_files(pkm_root: Path, project: Optional[str] = None) -> List[Path]:
+def find_markdown_files(pkm_root: Path, scope: Optional[str] = None) -> List[Path]:
     """Find all markdown files to process."""
     files = []
 
-    projects_to_scan = [project] if project else PROJECTS
+    # Scan reference/ directory (flat with subdirs for transcripts/artifacts)
+    ref_dir = pkm_root / "reference"
+    if ref_dir.exists():
+        files.extend(ref_dir.glob("**/*.md"))
 
-    for proj in projects_to_scan:
-        proj_dir = pkm_root / "projects" / proj
+    # Scan knowledge-capture/ directory
+    kc_dir = pkm_root / "knowledge-capture"
+    if kc_dir.exists():
+        files.extend(kc_dir.glob("**/*.md"))
 
-        # Reference docs
-        ref_dir = proj_dir / "reference"
-        if ref_dir.exists():
-            files.extend(ref_dir.glob("**/*.md"))
-
-        # Knowledge capture
-        kc_dir = proj_dir / "knowledge-capture"
-        if kc_dir.exists():
-            files.extend(kc_dir.glob("*.md"))
-
-        # Prompts
-        prompts_dir = proj_dir / "prompts"
-        if prompts_dir.exists():
-            files.extend(prompts_dir.glob("*.md"))
-
-    # Shared prompts
+    # Scan prompts/ directory
     prompts_dir = pkm_root / "prompts"
     if prompts_dir.exists():
         files.extend(prompts_dir.glob("*.md"))
 
-    # Filter out processed/ directories
-    files = [f for f in files if 'processed' not in f.parts]
+    # Filter out processed/ directories and bundles/
+    files = [f for f in files if 'processed' not in f.parts and 'bundles' not in f.parts]
+
+    # Filter by scope if specified
+    if scope:
+        scope_pattern = re.compile(rf'^{scope}\s*-\s*', re.IGNORECASE)
+        files = [f for f in files if scope_pattern.match(f.stem)]
 
     return sorted(files)
 
@@ -299,8 +294,8 @@ def main():
 
     parser.add_argument("--apply", action="store_true",
                         help="Actually modify files (default is dry run)")
-    parser.add_argument("--project", "-p", choices=PROJECTS,
-                        help="Only process specified project")
+    parser.add_argument("--scope", "-s", choices=SCOPES,
+                        help="Only process files with specified scope prefix")
     parser.add_argument("--verbose", "-v", action="store_true",
                         help="Show detailed info")
 
@@ -312,7 +307,7 @@ def main():
         logger.info("DRY RUN - use --apply to modify files\n")
 
     # Find files
-    files = find_markdown_files(PKM_ROOT, args.project)
+    files = find_markdown_files(PKM_ROOT, args.scope)
     logger.info(f"Found {len(files)} markdown files\n")
 
     # Process files

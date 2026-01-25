@@ -26,6 +26,8 @@ sensitivity:
   - internal           # Default - normal private content
   - sensitive          # Handle with care (health, finances, relationships)
   - restricted         # Very private (therapy, medical, legal)
+  - extremely-personal # Deepest personal content, maximum privacy
+  - nsfw               # Adult content, explicit material
   - sanitized          # Has been through work sanitization (company info redacted)
 
 # Mining status (for transcripts/artifacts in knowledge-capture)
@@ -41,6 +43,7 @@ domain:
   - work-projects    # Work-related projects
   - family           # Family and household
   - personal         # Personal life, self
+  - estates          # Estate planning, wills, inheritance
   - responsibilities # Duties, obligations, admin tasks
 
   # Add more organically as content is tagged
